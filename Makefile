@@ -33,11 +33,12 @@ deploy-web-dev:
 	@if [ "$(CONFIRM_DEPLOY_WEB)" != "YES" ]; then \
 	  echo "Refusing Web deployment. Use CONFIRM_DEPLOY_WEB=YES after image/capacity review."; exit 1; \
 	fi
-	@kubectl kustomize infra/k8s/overlays/dev/web > /tmp/cloudops-dev-web-rendered.yaml
-	@if grep -q 'REPLACE_ECR' /tmp/cloudops-dev-web-rendered.yaml; then \
+	@kubectl kustomize infra/k8s/overlays/dev/web > /tmp/nexus-leo-web-rendered.yaml
+	@if grep -q 'REPLACE_ECR' /tmp/nexus-leo-web-rendered.yaml; then \
 	  echo "Refusing Web deployment: publish real cloudops-web image to ECR and pin it first."; exit 1; \
 	fi
-	kubectl apply --dry-run=server -f /tmp/cloudops-dev-web-rendered.yaml
+	kubectl get namespace nexus-leo >/dev/null || { echo 'Run make bootstrap-dev first'; exit 1; }
+	kubectl apply --dry-run=server -f /tmp/nexus-leo-web-rendered.yaml
 	kubectl apply -k infra/k8s/overlays/dev/web
 
 # Explicit guard: prevents applying 11 workloads with placeholder ECR images.
@@ -51,10 +52,10 @@ deploy-dev:
 	@kubectl apply -k infra/k8s/overlays/dev
 
 status:
-	kubectl get all -n cloudops-dev
+	kubectl get all -n nexus-leo
 
 port-forward:
-	kubectl port-forward -n cloudops-dev service/gateway 8080:80
+	kubectl port-forward -n nexus-leo service/web 8080:80
 
 smoke:
 	BASE_URL=$${BASE_URL:-http://localhost:8080} ./scripts/smoke-test.sh

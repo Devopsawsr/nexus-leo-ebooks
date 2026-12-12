@@ -2,7 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 # Dev starts with a single Web service. QA/Staging/Production are not deployed here.
-namespace: cloudops-dev
+namespace: nexus-leo
 
 resources:
   - namespace.yaml
@@ -17,6 +17,34 @@ images:
     newName: 981625497990.dkr.ecr.us-east-1.amazonaws.com/reddy/buddu-ebooks-web
     newTag: web-a6ad26fcd016-43596517467-1
 
-replicas:
-  - name: web
-    count: 1
+patches:
+  - target:
+      kind: Deployment
+      name: web
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: nexus-dev-deploy
+      - op: replace
+        path: /spec/replicas
+        value: 4
+      - op: replace
+        path: /spec/selector/matchLabels/app
+        value: dev-app
+      - op: replace
+        path: /spec/template/metadata/labels/app
+        value: dev-app
+      - op: add
+        path: /spec/strategy
+        value:
+          type: RollingUpdate
+          rollingUpdate:
+            maxSurge: 2
+            maxUnavailable: 1
+  - target:
+      kind: Service
+      name: web
+    patch: |-
+      - op: replace
+        path: /spec/selector/app
+        value: dev-app

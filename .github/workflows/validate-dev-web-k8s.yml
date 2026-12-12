@@ -42,29 +42,32 @@ jobs:
           docs = [d for d in yaml.safe_load_all(Path("/tmp/dev-web-rendered.yaml").read_text()) if d]
           kinds = sorted((d["kind"], d["metadata"]["name"]) for d in docs)
           expected = sorted([
-              ("Namespace", "cloudops-dev"),
+              ("Namespace", "nexus-leo"),
               ("ConfigMap", "cloudops-config"),
               ("ServiceAccount", "cloudops"),
-              ("Deployment", "web"),
+              ("Deployment", "nexus-dev-deploy"),
               ("Service", "web"),
           ])
           assert kinds == expected, f"Unexpected Dev resources: {kinds}"
           namespaced = [d for d in docs if d["kind"] != "Namespace"]
-          assert all(d["metadata"].get("namespace") == "cloudops-dev" for d in namespaced)
+          assert all(d["metadata"].get("namespace") == "nexus-leo" for d in namespaced)
           deployment = next(d for d in docs if d["kind"] == "Deployment")
           spec = deployment["spec"]
-          assert spec["replicas"] == 1
+          assert spec["replicas"] == 4
+          assert spec["strategy"] == {"type": "RollingUpdate", "rollingUpdate": {"maxSurge": 2, "maxUnavailable": 1}}
+          assert spec["selector"]["matchLabels"]["app"] == "dev-app"
+          assert spec["template"]["metadata"]["labels"]["app"] == "dev-app"
           pod = spec["template"]["spec"]
           assert pod["serviceAccountName"] == "cloudops"
           assert len(pod["containers"]) == 1
           image = pod["containers"][0]["image"]
           assert image == ("981625497990.dkr.ecr.us-east-1.amazonaws.com/"
-                           "reddy/buddu-ebooks-web:web-eff6d8b0d5b7-42081295085-1"), image
+                           "reddy/buddu-ebooks-web:web-a6ad26fcd016-43596517467-1"), image
           assert pod["containers"][0]["readinessProbe"]
           assert pod["containers"][0]["livenessProbe"]
           service = next(d for d in docs if d["kind"] == "Service")
           assert service["spec"].get("type", "ClusterIP") == "ClusterIP"
           assert service["spec"]["ports"][0]["port"] == 80
-          assert service["spec"]["selector"]["app"] == "web"
+          assert service["spec"]["selector"]["app"] == "dev-app"
           print("PASS: exactly five Web-only resources, namespace, ECR image and ClusterIP verified")
           PY
