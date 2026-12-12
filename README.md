@@ -40,16 +40,16 @@ docs/                      architecture and operating notes
 
 Each of the 11 components now has a separate `infra/k8s/base/<service>/` directory with its own `deployment.yaml`, `service.yaml` and `kustomization.yaml`. `infra/k8s/base/kustomization.yaml` composes them for complete environment deployments. This replaces the previous bundled `workloads.yaml` and `gateway.yaml`.
 
-**Start with the real Web frontend only**, using `infra/k8s/overlays/dev/web/`. It includes the Web Deployment, its internal Service, shared ServiceAccount and Dev ConfigMap. This exercise requires publishing the real Web container image before apply. It does **not** deploy the gateway or APIs.
+**Start with the real Web frontend only**, using `infra/k8s/overlays/dev/`. It includes the Web Deployment, its internal Service, shared ServiceAccount and Dev ConfigMap. This exercise requires publishing the real Web container image before apply. It does **not** deploy the gateway or APIs.
 
 ```bash
 make validate-k8s
-kubectl kustomize infra/k8s/overlays/dev/web
+kubectl kustomize infra/k8s/overlays/dev
 # Publish the real Web image to ECR and replace REPLACE_ECR first.
 make deploy-web-dev CONFIRM_DEPLOY_WEB=YES
 ```
 
-See [Web-first Dev runbook](infra/k8s/overlays/dev/web/README.md). Until Web has been tested, do not use the full `deploy-dev` target. The full Dev/QA/Staging/Production overlays still contain image placeholders and are not release-ready.
+See [Web-first Dev runbook](infra/k8s/overlays/dev/README.md). Until Web has been tested, do not use the full `deploy-dev` target. The full Dev/QA/Staging/Production overlays still contain image placeholders and are not release-ready.
 
 ## Dev first: declarative namespace bootstrap
 

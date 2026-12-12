@@ -52,6 +52,6 @@ Changes to a workflow file apply to **new workflow runs**; already-started runs 
 
 ## Next step
 
-After the image has been published, update **only** the Web-only Dev Kustomize overlay (`infra/k8s/overlays/dev/web/kustomization.yaml`) to use the verified repository/digest. Review through a PR before running `make deploy-web-dev CONFIRM_DEPLOY_WEB=YES`. Do not apply the full Dev overlay yet.
+After the image has been published, update **only** the Web-only Dev Kustomize overlay (`infra/k8s/overlays/dev/deployment.yaml`) to use the verified repository/digest. Review through a PR before running `make deploy-web-dev CONFIRM_DEPLOY_WEB=YES`. The Dev overlay includes Web-only resources; verify the rendered manifests before applying.
 
 This pipeline does not create Kubernetes Pods, Deployments, or LoadBalancers, and does not build the other ten services.

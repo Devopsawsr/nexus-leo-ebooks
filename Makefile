@@ -14,7 +14,7 @@ validate-k8s:
 	  echo "Rendering Kubernetes $$env manifests"; \
 	  kubectl kustomize infra/k8s/overlays/$$env >/dev/null; \
 	done
-	@kubectl kustomize infra/k8s/overlays/dev/web >/dev/null
+	@kubectl kustomize infra/k8s/overlays/dev >/dev/null
 
 compose-up:
 	docker compose up -d --build
@@ -33,15 +33,15 @@ deploy-web-dev:
 	@if [ "$(CONFIRM_DEPLOY_WEB)" != "YES" ]; then \
 	  echo "Refusing Web deployment. Use CONFIRM_DEPLOY_WEB=YES after image/capacity review."; exit 1; \
 	fi
-	@kubectl kustomize infra/k8s/overlays/dev/web > /tmp/nexus-leo-web-rendered.yaml
+	@kubectl kustomize infra/k8s/overlays/dev > /tmp/nexus-leo-web-rendered.yaml
 	@if grep -q 'REPLACE_ECR' /tmp/nexus-leo-web-rendered.yaml; then \
-	  echo "Refusing Web deployment: publish real cloudops-web image to ECR and pin it first."; exit 1; \
+	  echo "Refusing Web deployment: publish the real Web image to ECR and pin it first."; exit 1; \
 	fi
 	kubectl get namespace nexus-leo >/dev/null || { echo 'Run make bootstrap-dev first'; exit 1; }
 	kubectl apply --dry-run=server -f /tmp/nexus-leo-web-rendered.yaml
-	kubectl apply -k infra/k8s/overlays/dev/web
+	kubectl apply -k infra/k8s/overlays/dev
 
-# Explicit guard: prevents applying 11 workloads with placeholder ECR images.
+# The Dev overlay contains only the Web Deployment and shared dependencies.
 deploy-dev:
 	@if [ "$(CONFIRM_DEPLOY_DEV)" != "YES" ]; then \
 	  echo "Refusing full Dev deployment. Set CONFIRM_DEPLOY_DEV=YES after review."; exit 1; \
