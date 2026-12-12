@@ -5,7 +5,7 @@ variable "aws_region" {
 
 variable "cluster_name" {
   type    = string
-  default = "reddy-ebooks"
+  default = "nexus-leo-ebooks"
 }
 
 variable "kubernetes_version" {
@@ -15,7 +15,7 @@ variable "kubernetes_version" {
 
 variable "node_group_name" {
   type    = string
-  default = "reddy-ebooks-node"
+  default = "nexus-leo-ebooks-node"
 }
 
 variable "node_instance_type" {
