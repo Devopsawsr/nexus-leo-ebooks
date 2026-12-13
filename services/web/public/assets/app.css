@@ -562,3 +562,10 @@ footer { background: #1b1518; color: #d8ccd3; padding: 48px 0; }
 .academy-catalog-heading p{color:#687589}
 @media(max-width:950px){.academy-hero-grid{grid-template-columns:1fr;gap:30px}.academy-showcase{max-width:610px}.academy-benefit-grid{grid-template-columns:repeat(2,1fr)}.academy-program-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.academy-hero{padding:48px 0}.academy-hero h1{font-size:44px}.academy-hero-grid{gap:22px}.academy-section-heading{display:block}.academy-program-grid,.academy-benefit-grid{grid-template-columns:1fr}.academy-benefit-grid>div{border:0;border-bottom:1px solid #ffffff25;padding:0 0 16px}.academy-program-card{min-height:300px}.academy-programs{padding:55px 0}.academy-showcase{padding:22px}.academy-trust{gap:10px}}
+
+/* Guest cart controls — no backend required. */
+.cart-qty-btn { padding: 4px 10px; border: 1px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; }
+.cart-qty { display: inline-block; min-width: 28px; text-align: center; }
+.cart-remove-btn { padding: 6px 10px; border: 1px solid #d6becb; border-radius: 8px; background: #fff; color: #8b365b; cursor: pointer; font: inherit; }
+.cart-qty-btn:hover, .cart-remove-btn:hover { background: #f7eef3; }
+.cart-summary { text-align: right; font-weight: 700; margin-top: 14px; }
