@@ -102,6 +102,7 @@ jobs:
     outputs:
       image_tag: ${{ steps.push.outputs.image_tag }}
       image_uri: ${{ steps.push.outputs.image_uri }}
+      trace_tag: ${{ steps.push.outputs.trace_tag }}
     steps:
       - name: Download scanned image
         uses: actions/download-artifact@v4
@@ -124,19 +125,62 @@ jobs:
       - name: Log in to ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
-      - name: Push Web image
+      - name: Determine next Web release version from ECR
+        id: version
+        run: |
+          set -euo pipefail
+          # AWS CLI paginates automatically; all existing ECR image tags are considered.
+          aws ecr describe-images \
+            --repository-name "$ECR_REPOSITORY" \
+            --filter tagStatus=TAGGED \
+            --region "$AWS_REGION" \
+            --output json > "$RUNNER_TEMP/nexus-ecr-images.json"
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          images = json.loads(
+              (Path(os.environ["RUNNER_TEMP"]) / "nexus-ecr-images.json").read_text()
+          )
+          versions = []
+          for image in images.get("imageDetails", []):
+              for tag in image.get("imageTags") or []:
+                  match = re.fullmatch(r"web-v(\d+)\.(\d+)", tag)
+                  if match:
+                      versions.append((int(match.group(1)), int(match.group(2))))
+          major, minor = max(versions) if versions else (1, -1)
+          next_tag = f"web-v{major}.{minor + 1}"
+          print(f"Next Nexus Leo Web release: {next_tag}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"tag={next_tag}\n")
+          PY
+      - name: Push versioned and traceable Web image
         id: push
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          VERSION_TAG: ${{ steps.version.outputs.tag }}
         run: |
           set -euo pipefail
           test "$ECR_REGISTRY" = "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
-          IMAGE_TAG="web-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          [[ "$VERSION_TAG" =~ ^web-v[0-9]+\.[0-9]+$ ]] || exit 1
+          TRACE_TAG="web-sha-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$VERSION_TAG"
+          TRACE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$TRACE_TAG"
+          # Never replace an existing release version.
+          if aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
+              --image-ids imageTag="$VERSION_TAG" --region "$AWS_REGION" >/dev/null 2>&1; then
+            echo "::error::Release tag $VERSION_TAG already exists in ECR"
+            exit 1
+          fi
           docker tag "$LOCAL_IMAGE" "$IMAGE_URI"
+          docker tag "$LOCAL_IMAGE" "$TRACE_URI"
           docker push "$IMAGE_URI"
-          echo "image_tag=$IMAGE_TAG" >> "$GITHUB_OUTPUT"
+          docker push "$TRACE_URI"
+          echo "image_tag=$VERSION_TAG" >> "$GITHUB_OUTPUT"
           echo "image_uri=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+          echo "trace_tag=$TRACE_TAG" >> "$GITHUB_OUTPUT"
 
   verify:
     name: "05 | Verify published ECR digest"
@@ -157,6 +201,7 @@ jobs:
         env:
           IMAGE_TAG: ${{ needs.publish.outputs.image_tag }}
           IMAGE_URI: ${{ needs.publish.outputs.image_uri }}
+          TRACE_TAG: ${{ needs.publish.outputs.trace_tag }}
         run: |
           set -euo pipefail
           test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
@@ -166,11 +211,18 @@ jobs:
             --region "$AWS_REGION" \
             --query 'imageDetails[0].imageDigest' --output text)"
           [[ "$DIGEST" == sha256:* ]] || { echo "ECR digest missing"; exit 1; }
+          TRACE_DIGEST="$(aws ecr describe-images \
+            --repository-name "$ECR_REPOSITORY" \
+            --image-ids imageTag="$TRACE_TAG" \
+            --region "$AWS_REGION" \
+            --query 'imageDetails[0].imageDigest' --output text)"
+          [[ "$DIGEST" == "$TRACE_DIGEST" ]] || { echo "::error::Image tags reference different digests"; exit 1; }
           {
             echo "## Published Web image"
             echo ""
             echo "- Source commit: \`$GITHUB_SHA\`"
-            echo "- Image tag: \`$IMAGE_URI\`"
+            echo "- Versioned image: \`$IMAGE_URI\`"
+            echo "- Trace tag: \`$TRACE_TAG\`"
             echo "- Immutable image: \`$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY@$DIGEST\`"
             echo ""
             echo "No Kubernetes deployment was performed."
