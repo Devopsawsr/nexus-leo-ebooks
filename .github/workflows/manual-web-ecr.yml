@@ -56,6 +56,11 @@ jobs:
           grep -q 'Nexus Leo' /tmp/web-home.html
           curl --fail --silent --show-error http://127.0.0.1:18080/cart.html --output /tmp/web-cart.html
           grep -q 'Cart — Nexus Leo' /tmp/web-cart.html
+          grep -q 'id="cart-summary"' /tmp/web-cart.html
+          curl --fail --silent --show-error http://127.0.0.1:18080/assets/shop.js --output /tmp/web-shop.js
+          grep -q 'data-cart-action="remove"' /tmp/web-shop.js
+          grep -q 'data-cart-action="increase"' /tmp/web-shop.js
+          grep -q 'data-cart-action="decrease"' /tmp/web-shop.js
           curl --fail --silent --show-error --head http://127.0.0.1:18080/
       - name: Save exactly tested image for subsequent jobs
         run: docker save "$LOCAL_IMAGE" --output /tmp/web-image.tar
