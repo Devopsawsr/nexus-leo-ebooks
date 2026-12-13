@@ -173,17 +173,27 @@ if (buyForm) {
     const name = buyForm.name.value.trim();
     const items = cart();
     if (!items.length) return;
-    const res = await fetch("/api/buy", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, name, items }),
-    });
-    const body = await res.json();
-    saveCart([]);
     const note = document.getElementById("buy-note");
     note.style.display = "block";
-    note.textContent = body.message || "Purchased.";
-    setTimeout(() => (window.location.href = "exam.html"), 800);
+    try {
+      const res = await fetch("/api/buy", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, name, items }),
+      });
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("Checkout API is not available yet.");
+      }
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.message || "Purchase failed.");
+      saveCart([]);
+      note.textContent = body.message || "Purchased.";
+      setTimeout(() => (window.location.href = "exam.html"), 800);
+    } catch (error) {
+      note.className = "fail";
+      note.textContent = error.message || "Checkout failed. Your cart has been preserved.";
+    }
   });
 }
 
