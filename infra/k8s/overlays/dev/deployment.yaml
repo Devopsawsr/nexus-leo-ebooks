@@ -27,7 +27,7 @@ spec:
       serviceAccountName: cloudops
       containers:
         - name: web
-          image: 981625497990.dkr.ecr.us-east-1.amazonaws.com/reddy/buddu-ebooks-web:web-a6ad26fcd016-43596517467-1
+          image: 981625497990.dkr.ecr.us-east-1.amazonaws.com/nexus/nexus-leo-ebooks:web-e29fc0eaa494-49108581526-1
           resources:
             requests:
               cpu: 25m
@@ -35,12 +35,6 @@ spec:
             limits:
               cpu: 100m
               memory: 64Mi
-          envFrom:
-            - configMapRef:
-                name: cloudops-config
-            - secretRef:
-                name: cloudops-db
-                optional: true
           ports:
             - containerPort: 80
           readinessProbe:
