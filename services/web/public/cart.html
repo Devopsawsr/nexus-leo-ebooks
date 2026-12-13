@@ -26,12 +26,7 @@
     <p>You can add books to your cart now. Checkout will be enabled when the Nexus Leo backend is deployed.</p>
     <table class="table"><thead><tr><th>Book</th><th>Qty</th><th>Total</th><th>Action</th></tr></thead><tbody id="cart-list"></tbody></table>
     <p id="cart-summary" class="cart-summary" aria-live="polite"></p>
-    <form id="buy-form" class="plan" style="margin-top:24px;max-width:480px">
-      <label>Name</label><input name="name" required style="width:100%;margin:8px 0 12px;padding:10px;border-radius:12px;border:1px solid #eadfd8">
-      <label>Email</label><input name="email" type="email" required style="width:100%;margin:8px 0 12px;padding:10px;border-radius:12px;border:1px solid #eadfd8">
-      <button class="btn plum" type="submit" disabled title="Checkout requires the backend service">Checkout coming soon</button>
-      <p id="buy-note" class="note" style="display:none"></p>
-    </form>
+    <p class="cart-checkout-note" role="status">Checkout is currently unavailable. Your cart is saved in this browser; the checkout service will be enabled after we deploy and integrate the backend.</p>
   </section>
   <script src="assets/shop.js"></script>
 </body>
