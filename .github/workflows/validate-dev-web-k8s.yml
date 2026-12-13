@@ -62,7 +62,7 @@ jobs:
           assert len(pod["containers"]) == 1
           image = pod["containers"][0]["image"]
           assert image == ("981625497990.dkr.ecr.us-east-1.amazonaws.com/"
-                           "reddy/buddu-ebooks-web:web-a6ad26fcd016-43596517467-1"), image
+                           "nexus/nexus-leo-ebooks:web-e29fc0eaa494-49108581526-1"), image
           assert pod["containers"][0]["readinessProbe"]
           assert pod["containers"][0]["livenessProbe"]
           service = next(d for d in docs if d["kind"] == "Service")
