@@ -54,7 +54,9 @@ jobs:
           done
           test -s /tmp/web-home.html
           grep -q 'Nexus Leo' /tmp/web-home.html
-          curl --fail --silent --show-error http://127.0.0.1:18080/cart.html | grep -q 'Cart — Nexus Leo'\n          curl --fail --silent --show-error --head http://127.0.0.1:18080/
+          curl --fail --silent --show-error http://127.0.0.1:18080/cart.html --output /tmp/web-cart.html
+          grep -q 'Cart — Nexus Leo' /tmp/web-cart.html
+          curl --fail --silent --show-error --head http://127.0.0.1:18080/
       - name: Save exactly tested image for subsequent jobs
         run: docker save "$LOCAL_IMAGE" --output /tmp/web-image.tar
       - name: Upload image artifact
