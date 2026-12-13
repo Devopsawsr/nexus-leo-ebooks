@@ -1,4 +1,4 @@
-FROM nginx:1.30.6-alpine3.24
+FROM nginx:1.30.9-alpine3.24
 
 # Keep Alpine packages at their latest patched versions within this base release.
 RUN apk upgrade --no-cache
