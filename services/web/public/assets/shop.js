@@ -148,16 +148,48 @@ function book(id) {
 
 const list = document.getElementById("cart-list");
 if (list) {
-  const items = cart();
-  if (!items.length) list.innerHTML = "<p>Cart is empty. Add a book from the round icons.</p>";
-  else {
-    list.innerHTML = items
-      .map((i) => {
-        const b = book(i.id);
-        return `<tr><td>${b.name}</td><td>${i.qty}</td><td>$${b.price * i.qty}</td></tr>`;
-      })
-      .join("");
+  const summary = document.getElementById("cart-summary");
+  function renderCart() {
+    const items = cart().filter((item) => book(item.id) && Number.isInteger(item.qty) && item.qty > 0);
+    if (!items.length) {
+      list.innerHTML = '<tr><td colspan="4">Your cart is empty. <a href="index.html#apps">Explore books</a>.</td></tr>';
+    } else {
+      list.innerHTML = items.map((item) => {
+        const b = book(item.id);
+        return `<tr>
+          <td>${b.name}</td>
+          <td>
+            <button type="button" class="cart-qty-btn" data-cart-action="decrease" data-cart-id="${b.id}" aria-label="Decrease ${b.name} quantity">−</button>
+            <span class="cart-qty" aria-label="Quantity ${item.qty}">${item.qty}</span>
+            <button type="button" class="cart-qty-btn" data-cart-action="increase" data-cart-id="${b.id}" aria-label="Increase ${b.name} quantity">+</button>
+          </td>
+          <td>$${b.price * item.qty}</td>
+          <td><button type="button" class="cart-remove-btn" data-cart-action="remove" data-cart-id="${b.id}">Remove</button></td>
+        </tr>`;
+      }).join("");
+    }
+    const total = items.reduce((sum, item) => sum + book(item.id).price * item.qty, 0);
+    if (summary) summary.textContent = `Subtotal: $${total.toFixed(2)} (${items.reduce((n, i) => n + i.qty, 0)} items)`;
   }
+  list.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-cart-action][data-cart-id]");
+    if (!button || !list.contains(button)) return;
+    const { cartAction: action, cartId: id } = button.dataset;
+    const items = cart();
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+    if (action === "remove") {
+      saveCart(items.filter((entry) => entry.id !== id));
+    } else if (action === "increase") {
+      item.qty += 1;
+      saveCart(items);
+    } else if (action === "decrease") {
+      item.qty -= 1;
+      saveCart(items.filter((entry) => entry.qty > 0));
+    }
+    renderCart();
+  });
+  renderCart();
 }
 
 const buyForm = document.getElementById("buy-form");
