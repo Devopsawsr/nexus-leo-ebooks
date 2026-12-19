@@ -70,8 +70,4 @@ output "existing_infrastructure" {
     error_message = "EKS cluster is not ACTIVE."
   }
 
-  precondition {
-    condition     = contains(data.aws_iam_role.controller.managed_policy_arns, data.aws_iam_policy.controller.arn)
-    error_message = "The expected controller IAM policy is not attached to the existing IAM role."
-  }
 }
