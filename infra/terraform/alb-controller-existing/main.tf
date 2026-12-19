@@ -38,16 +38,16 @@ locals {
 output "existing_infrastructure" {
   description = "Existing infrastructure and IRSA identities; no AWS objects are created."
   value = {
-    account_id            = data.aws_caller_identity.current.account_id
-    cluster_name          = data.aws_eks_cluster.existing.id
-    cluster_status        = data.aws_eks_cluster.existing.status
-    vpc_id                = data.aws_vpc.existing.id
-    alb_subnet_ids        = var.alb_subnet_ids
+    account_id             = data.aws_caller_identity.current.account_id
+    cluster_name           = data.aws_eks_cluster.existing.id
+    cluster_status         = data.aws_eks_cluster.existing.status
+    vpc_id                 = data.aws_vpc.existing.id
+    alb_subnet_ids         = var.alb_subnet_ids
     alb_availability_zones = local.alb_subnet_azs
-    oidc_provider_arn     = data.aws_iam_openid_connect_provider.eks.arn
-    controller_role_arn   = data.aws_iam_role.controller.arn
-    controller_policy_arn = data.aws_iam_policy.controller.arn
-    service_account       = "kube-system/aws-load-balancer-controller"
+    oidc_provider_arn      = data.aws_iam_openid_connect_provider.eks.arn
+    controller_role_arn    = data.aws_iam_role.controller.arn
+    controller_policy_arn  = data.aws_iam_policy.controller.arn
+    service_account        = "kube-system/aws-load-balancer-controller"
   }
 
   precondition {
