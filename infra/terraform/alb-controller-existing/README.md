@@ -16,7 +16,7 @@ objects without reconciling the remote Terraform state and resource ownership.
 - Existing EKS cluster is ACTIVE and belongs to the expected VPC.
 - Two specified ALB subnets belong to that VPC and span different AZs.
 - The EKS OIDC provider exists.
-- The already-created IAM role and policy exist and the policy is attached.
+- The already-created IAM role and policy exist. Verify attachment separately using AWS CLI.
 
 It does **not** provision a VPC, EKS cluster, IAM resources, Kubernetes ServiceAccount,
 Helm release, Gateway or ALB. Its only declarations are data sources and an output.
@@ -36,6 +36,17 @@ If needed, override default input values with `-var` or a `.tfvars` file.
 A healthy plan should show no infrastructure changes and display the
 `existing_infrastructure` output. A failed lookup or precondition means stop
 and diagnose; do not run `terraform apply` as a workaround.
+
+Check the role's attached policies (read-only):
+
+```bash
+aws iam list-attached-role-policies \\
+  --role-name NexusLeoAWSLoadBalancerControllerRole \\
+  --query 'AttachedPolicies[].PolicyArn' --output table
+```
+
+The result should include
+`arn:aws:iam::981625497990:policy/AWSLoadBalancerControllerIAMPolicy`.
 
 ## Next, cluster bootstrap (separate Helm/GitOps ownership)
 
