@@ -1,0 +1,24 @@
+# Nexus Leo DEV — AWS Load Balancer Controller
+# Chart: eks/aws-load-balancer-controller, pinned to 3.8.0 in README.
+# AWS IAM role/policy/OIDC are provisioned by Terraform, not Helm.
+clusterName: nexus-leo-ebooks
+region: us-east-1
+vpcId: vpc-02636bdaae6921754
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::981625497990:role/nexus-leo-ebooks-aws-load-balancer-controller
+
+# Gateway API ALB reconciliation is intentionally enabled.
+controllerConfig:
+  featureGates:
+    ALBGatewayAPI: true
+
+# Dev currently has a single t3.small worker. Increase replicas for HA
+# when there is enough multi-node capacity.
+replicaCount: 1
+
+# Only controller resources are configured here; Gateway/HTTPRoute resources
+# and actual ALBs will be separately reconciled after installing CRDs.
