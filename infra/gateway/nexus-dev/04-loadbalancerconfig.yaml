@@ -1,0 +1,7 @@
+apiVersion: gateway.k8s.aws/v1
+kind: LoadBalancerConfiguration
+metadata:
+  name: nexus-alb-config
+  namespace: nexus-dev
+spec:
+  scheme: internet-facing
