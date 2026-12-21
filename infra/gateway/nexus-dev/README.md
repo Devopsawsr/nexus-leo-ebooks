@@ -1,5 +1,8 @@
 # Nexus Leo - automated DEV ALB and frontend
 
+> **Current DEV-lab authentication:** The cluster-bootstrap and ALB workflows now use the existing `aws-dev` Environment secret `AWS_TERRAFORM_ROLE_ARN`, matching the working Terraform workflow. This is a **temporary lab-only workaround** and gives Kubernetes deployment jobs a powerful infrastructure identity. The dedicated role in `github-eks-deployer.tf` is retained for the eventual least-privilege transition, but the workflows do not use it until it has been provisioned and its trust/access verified. GitHub OIDC authentication can succeed while `kubectl` still fails if this role lacks an EKS access entry; do not add broad access outside this isolated lab.
+
+
 These are **new** production-style practice manifests, not a modification of the legacy `infra/k8s/overlays/dev` files that use the different namespace `nexus-leo`.
 
 ## Ownership and order
