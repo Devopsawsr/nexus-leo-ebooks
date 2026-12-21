@@ -23,6 +23,21 @@ jobs:
       CLUSTER: nexus-leo-ebooks
     steps:
       - uses: actions/checkout@v4
+      - name: Preflight - required AWS deploy role secret
+        env:
+          DEPLOY_ROLE_ARN: ${{ secrets.AWS_EKS_DEPLOY_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEPLOY_ROLE_ARN" ]]; then
+            echo "::error::Missing AWS_EKS_DEPLOY_ROLE_ARN. Add it in repository Settings > Environments > aws-dev > Environment secrets."
+            echo "::error::Terraform uses AWS_TERRAFORM_ROLE_ARN, which is not a substitute for EKS deployment permissions."
+            exit 1
+          fi
+          if [[ ! "$DEPLOY_ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/ ]]; then
+            echo "::error::AWS_EKS_DEPLOY_ROLE_ARN is not a valid-looking IAM role ARN."
+            exit 1
+          fi
+          echo "Required AWS_EKS_DEPLOY_ROLE_ARN is configured."
       - name: Configure AWS OIDC credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
