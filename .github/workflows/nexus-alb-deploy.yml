@@ -39,6 +39,12 @@ jobs:
           kubectl rollout status deploy/aws-load-balancer-controller -n kube-system --timeout=90s
           kubectl get crd gatewayclasses.gateway.networking.k8s.io
           kubectl get crd targetgroupconfigurations.gateway.k8s.aws
+      - name: Install YAML validator
+        run: python3 -m pip install --disable-pip-version-check PyYAML==6.0.3
+      - name: Validate Deployment selectors, Pod labels, Service and ports
+        run: |
+          set -euo pipefail
+          python3 scripts/validate-nexus-gateway-labels.py
       - name: Validate YAML locally (no cluster changes)
         run: |
           set -euo pipefail
@@ -56,7 +62,7 @@ jobs:
           set -euo pipefail
           kubectl apply -f infra/gateway/nexus-dev/02-nexus-web-deployment.yaml
           kubectl apply -f infra/gateway/nexus-dev/03-nexus-web-service.yaml
-          kubectl rollout status deployment/nexus-web -n "$NAMESPACE" --timeout=240s
+          kubectl rollout status deployment/nexus-web-deploy -n "$NAMESPACE" --timeout=240s
           kubectl get endpointslices -n "$NAMESPACE" -l kubernetes.io/service-name=nexus-web -o wide
       - name: Apply AWS ALB config and IP target config BEFORE Gateway and route
         run: |
