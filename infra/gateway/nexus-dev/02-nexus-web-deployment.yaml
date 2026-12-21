@@ -1,11 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nexus-web
+  name: nexus-web-deploy
   namespace: nexus-dev
-  labels:
-    app.kubernetes.io/name: nexus-web
-    app.kubernetes.io/part-of: nexus-leo
 spec:
   replicas: 1
   revisionHistoryLimit: 10
@@ -16,28 +13,19 @@ spec:
     metadata:
       labels:
         app: nexus-web
-        app.kubernetes.io/name: nexus-web
-        app.kubernetes.io/part-of: nexus-leo
     spec:
       containers:
         - name: nexus-web
           image: 981625497990.dkr.ecr.us-east-1.amazonaws.com/nexus/nexus-leo-ebooks:web-sha-f066ead31ba2-49185626004-1
           imagePullPolicy: IfNotPresent
           ports:
-            - name: http
-              containerPort: 80
+            - containerPort: 80
           readinessProbe:
             httpGet:
               path: /
-              port: http
+              port: 80
             initialDelaySeconds: 5
             periodSeconds: 10
-          livenessProbe:
-            httpGet:
-              path: /
-              port: http
-            initialDelaySeconds: 10
-            periodSeconds: 20
           resources:
             requests:
               cpu: 25m
