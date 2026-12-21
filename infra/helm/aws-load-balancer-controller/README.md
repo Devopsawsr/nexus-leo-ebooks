@@ -1,56 +1,33 @@
-# Nexus Leo DEV — AWS Load Balancer Controller Helm values
+# Nexus Leo DEV - AWS Load Balancer Controller
 
-This directory contains **Git-tracked DEV configuration only**. No controller
-has been installed by committing these files.
+## Pinned, tested setup (December 2026)
 
-- Chart repository: `https://aws.github.io/eks-charts`
-- Chart name: `aws-load-balancer-controller`
-- Pinned chart version: **3.8.0**
-- Target namespace: `kube-system`
-- Helm release name: `aws-load-balancer-controller`
-- Values file: `values-dev.yaml`
+- Chart: `eks/aws-load-balancer-controller`
+- Chart **3.6.3**, app **v3.6.3** (previous README incorrectly referred to 3.8.0).
+- Helm release: `aws-load-balancer-controller` in `kube-system`.
+- DEV values: `values-dev.yaml`.
+- `ALBGatewayAPI: true`, `replicaCount: 1`, `enableServiceMutatorWebhook: false`.
+- AWS IAM and OIDC: Terraform root `infra/terraform/envs/dev`.
+- ServiceAccount: Helm-created `kube-system/aws-load-balancer-controller`; IRSA role provided via annotation.
 
-## Ownership boundaries
+## Automate with GitHub Actions (no Argo CD)
 
-- **Terraform**: existing VPC/EKS and cluster OIDC provider, IAM role,
-  controller IAM policy and their attachment under
-  `infra/terraform/envs/dev`.
-- **Helm**: Kubernetes controller Deployment/RBAC/webhooks and its
-  `kube-system/aws-load-balancer-controller` ServiceAccount, annotated
-  with the Terraform-created IAM role ARN.
-- **Application manifests**: GatewayClass, Gateway, HTTPRoute, target
-  group configuration and frontend/backend Kubernetes resources.
+1. Provision or verify EKS using the existing `.github/workflows/eks-infra-terraform.yml`.
+2. Run manual `.github/workflows/eks-cluster-bootstrap.yml` on main to install pinned standard Gateway API CRDs, install/upgrade the controller with Helm, and verify readiness.
+3. Run manual `.github/workflows/nexus-alb-deploy.yml` on main to deploy Nexus Leo in namespace `nexus-dev`, create Gateway/HTTPRoute and verify ALB listener and web response.
+4. Detailed resource configuration and one-time access setup: `infra/gateway/nexus-dev/README.md`.
 
-`serviceAccount.create: true` is appropriate here because the previous
-EKS cluster was deleted. **Check the ServiceAccount does not already exist
-before deploying**, and don't switch ownership of an existing account.
+The additional workflow requires GitHub Environment `aws-dev` secret `AWS_EKS_DEPLOY_ROLE_ARN` (GitHub OIDC IAM role). That role needs **both** appropriate AWS API permissions and Kubernetes cluster authorization through an EKS access entry/RBAC. Never use the controller IRSA role as a GitHub runner credential.
 
-## Why these values?
+## Ownership / safety
 
-- `clusterName`: the actual DEV EKS cluster.
-- `region`/`vpcId`: explicit AWS discovery settings; no worker-node IMDS
-  discovery dependency.
-- `serviceAccount.annotations.eks.amazonaws.com/role-arn`: requests IRSA
-  credentials for this Kubernetes identity only.
-- `controllerConfig.featureGates.A LBGatewayAPI` (written without the
-  space as `ALBGatewayAPI` in YAML): enables the ALB Gateway API controller
-  in the pinned chart.
-- `replicaCount: 1`: dev lab has a single worker; not a production HA setting.
+- Terraform: AWS EKS/VPC lookups, nodes, IAM policy, role, OIDC trust.
+- Helm: controller Deployment, webhook, RBAC and ServiceAccount.
+- GitHub Actions + kubectl: namespace, GatewayClass, LoadBalancerConfiguration, Service IP TargetGroupConfiguration, Gateway, HTTPRoute, web Deployment and ClusterIP Service.
+- AWS Load Balancer Controller: creates AWS ALB/listeners/target groups/security groups from desired Kubernetes resources.
 
-## Before installation (not performed yet)
+Helm does not automatically upgrade CRDs during upgrades; manage CRD version upgrades explicitly. All new automation is **manual dispatch only**, with no unapproved ALB deployment on push.
 
-1. Verify Terraform IAM policy and role are compatible with chart/controller
-   version 3.8.0, and role trust OIDC issuer equals the current EKS issuer.
-2. Install/pin the **standard Gateway API CRDs** and AWS **controller-specific
-   Gateway CRDs**, using the compatible controller documentation.
-3. Check for any existing controller Helm release, Deployment and ServiceAccount
-   so we do not accidentally create duplicate ownership.
-4. Review chart defaults and render templates with the DEV values before install.
-5. Install with an approved, pinned chart; verify controller rollout, IRSA
-   association and logs before creating Gateway resources.
+**Do not run the new Nexus Leo Gateway workflow without checking the already existing lab Gateway in namespace `dev`: it may create a second, chargeable ALB.** For production add HTTPS/ACM, private workload networking, multi-node HA and approval controls.
 
-We will design the Helm installation automation later, separately from this
-configuration-only commit. **No `helm install` or `terraform apply` is
-performed by this change.**
-
-Useful source: https://github.com/aws/eks-charts/tree/master/stable/aws-load-balancer-controller
+The original Helm release was manually installed using chart 3.6.3; adding this automation does not re-run an installation or modify the live cluster.
