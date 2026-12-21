@@ -1,0 +1,104 @@
+name: Nexus Leo - ALB Gateway and Web Deployment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-leo-gateway-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Gateway API and Nexus Leo Web to DEV
+    runs-on: ubuntu-latest
+    environment: aws-dev
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: us-east-1
+      CLUSTER: nexus-leo-ebooks
+      NAMESPACE: nexus-dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_EKS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.34.1
+      - name: Configure kubectl, confirm cluster and prerequisites
+        run: |
+          set -euo pipefail
+          aws eks update-kubeconfig --name "$CLUSTER" --region "$AWS_REGION"
+          kubectl get nodes
+          kubectl rollout status deploy/aws-load-balancer-controller -n kube-system --timeout=90s
+          kubectl get crd gatewayclasses.gateway.networking.k8s.io
+          kubectl get crd targetgroupconfigurations.gateway.k8s.aws
+      - name: Validate YAML locally (no cluster changes)
+        run: |
+          set -euo pipefail
+          for yaml in infra/gateway/nexus-dev/*.yaml; do
+            kubectl apply --dry-run=client --validate=false -f "$yaml" >/dev/null
+          done
+      - name: Apply GatewayClass and namespace
+        run: |
+          set -euo pipefail
+          kubectl apply -f infra/gateway/nexus-dev/00-namespace.yaml
+          kubectl apply -f infra/gateway/nexus-dev/01-gatewayclass.yaml
+          kubectl wait --for=condition=Accepted gatewayclass/nexus-alb --timeout=120s
+      - name: Deploy Nexus Leo frontend and ClusterIP Service
+        run: |
+          set -euo pipefail
+          kubectl apply -f infra/gateway/nexus-dev/02-nexus-web-deployment.yaml
+          kubectl apply -f infra/gateway/nexus-dev/03-nexus-web-service.yaml
+          kubectl rollout status deployment/nexus-web -n "$NAMESPACE" --timeout=240s
+          kubectl get endpointslices -n "$NAMESPACE" -l kubernetes.io/service-name=nexus-web -o wide
+      - name: Apply AWS ALB config and IP target config BEFORE Gateway and route
+        run: |
+          set -euo pipefail
+          kubectl apply -f infra/gateway/nexus-dev/04-loadbalancerconfig.yaml
+          kubectl apply -f infra/gateway/nexus-dev/05-targetgroupconfig.yaml
+          kubectl apply -f infra/gateway/nexus-dev/06-gateway.yaml
+          kubectl apply -f infra/gateway/nexus-dev/07-httproute.yaml
+      - name: Wait for Nexus Leo Gateway and route reconciliation
+        run: |
+          set -euo pipefail
+          kubectl wait --for=condition=Accepted gateway/nexus-gateway -n "$NAMESPACE" --timeout=300s
+          kubectl wait --for=condition=Programmed gateway/nexus-gateway -n "$NAMESPACE" --timeout=300s
+          kubectl wait --for=condition=Accepted httproute/nexus-web-route -n "$NAMESPACE" --timeout=180s
+          kubectl wait --for=condition=ResolvedRefs httproute/nexus-web-route -n "$NAMESPACE" --timeout=180s
+          kubectl get gateway,httproute -n "$NAMESPACE"
+      - name: Verify AWS ALB HTTP listener and web response
+        run: |
+          set -euo pipefail
+          DNS="$(kubectl get gateway nexus-gateway -n "$NAMESPACE" -o jsonpath='{.status.addresses[0].value}')"
+          [[ -n "$DNS" ]] || { echo "::error::No ALB address yet"; exit 1; }
+          ARN="$(aws elbv2 describe-load-balancers --region "$AWS_REGION" \
+            --query "LoadBalancers[?DNSName=='$DNS'].LoadBalancerArn | [0]" --output text)"
+          [[ "$ARN" != None && -n "$ARN" ]] || { echo "::error::ALB not found in AWS"; exit 1; }
+          for attempt in $(seq 1 20); do
+            if aws elbv2 describe-listeners --region "$AWS_REGION" --load-balancer-arn "$ARN" \
+              --query "Listeners[?Port==\`80\` && Protocol=='HTTP'].ListenerArn | [0]" --output text | grep -q '^arn:'; then
+              break
+            fi
+            echo "Waiting for ALB HTTP listener (attempt $attempt/20)"
+            sleep 15
+          done
+          aws elbv2 describe-listeners --region "$AWS_REGION" --load-balancer-arn "$ARN" \
+            --query 'Listeners[*].[Port,Protocol]' --output table
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent --show-error --max-time 12 "http://$DNS/" -o /dev/null; then
+              echo "Nexus Leo web reachable at http://$DNS/"
+              echo "Nexus Leo DEV URL: http://$DNS/" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Waiting for Nexus Leo ALB targets and HTTP response (attempt $attempt/20)"
+            sleep 15
+          done
+          echo "::error::Nexus Leo HTTP readiness failed; check target health and controller logs."
+          exit 1
