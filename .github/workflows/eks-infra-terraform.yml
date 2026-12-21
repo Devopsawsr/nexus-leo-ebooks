@@ -372,6 +372,9 @@ jobs:
           NG_STATUS="$(aws eks describe-nodegroup --cluster-name "$CLUSTER" --nodegroup-name "$NODEGROUP" --region "$AWS_REGION" --query 'nodegroup.status' --output text)"
           printf "Cluster: %s (%s)\nNodegroup: %s (%s)\n" "$CLUSTER" "$STATUS" "$NODEGROUP" "$NG_STATUS" >> "$GITHUB_STEP_SUMMARY"
           [[ "$STATUS" == ACTIVE && "$NG_STATUS" == ACTIVE ]] || { echo "::error::EKS or its managed node group is not ACTIVE"; exit 1; }
+      - name: Verify existing VPC, subnet AZs, EKS OIDC and controller IAM trust
+        working-directory: .
+        run: bash scripts/verify-nexus-eks-prerequisites.sh
 
   summary:
     name: "07 | Execution summary (${{ inputs.target_environment }})"
