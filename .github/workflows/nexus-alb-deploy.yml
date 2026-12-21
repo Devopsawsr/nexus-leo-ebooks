@@ -24,13 +24,22 @@ jobs:
       NAMESPACE: nexus-dev
     steps:
       - uses: actions/checkout@v4
-      - name: Confirm Terraform-managed deploy role convention
+      # Temporary DEV-lab bootstrap: reuse the OIDC role already proven by the
+      # working Terraform pipeline. Split into least-privilege deploy role after
+      # its IAM trust and EKS access entry are applied and verified.
+      - name: Validate existing AWS Terraform OIDC role secret
+        env:
+          ROLE_ARN: ${{ secrets.AWS_TERRAFORM_ROLE_ARN }}
         run: |
-          echo "Nexus Leo DEV deploy IAM role: nexus-leo-ebooks-github-eks-deployer"
-          echo "The Terraform infrastructure workflow must first create this role and its EKS access entry."
+          set -euo pipefail
+          if [[ ! "$ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/ ]]; then
+            echo "::error::AWS_TERRAFORM_ROLE_ARN is missing or is not an IAM role ARN in the aws-dev environment."
+            exit 1
+          fi
+          echo "Using the existing Terraform OIDC role for DEV lab bootstrap/deployment."
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::981625497990:role/nexus-leo-ebooks-github-eks-deployer
+          role-to-assume: ${{ secrets.AWS_TERRAFORM_ROLE_ARN }}
           aws-region: us-east-1
       - uses: azure/setup-kubectl@v4
         with:
