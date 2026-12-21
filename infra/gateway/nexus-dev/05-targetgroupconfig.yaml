@@ -1,0 +1,11 @@
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: nexus-web-targetgroup
+  namespace: nexus-dev
+spec:
+  targetReference:
+    name: nexus-web
+    kind: Service
+  defaultConfiguration:
+    targetType: ip
