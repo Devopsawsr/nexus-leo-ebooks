@@ -70,8 +70,26 @@ jobs:
           set -euo pipefail
           kubectl wait --for=condition=Accepted gateway/nexus-gateway -n "$NAMESPACE" --timeout=300s
           kubectl wait --for=condition=Programmed gateway/nexus-gateway -n "$NAMESPACE" --timeout=300s
-          kubectl wait --for=condition=Accepted httproute/nexus-web-route -n "$NAMESPACE" --timeout=180s
-          kubectl wait --for=condition=ResolvedRefs httproute/nexus-web-route -n "$NAMESPACE" --timeout=180s
+          # HTTPRoute conditions live under status.parents[], not status.conditions.
+          # kubectl wait --for=condition=Accepted httproute/... would time out.
+          for attempt in $(seq 1 30); do
+            if kubectl get httproute nexus-web-route -n "$NAMESPACE" -o json | jq -e '
+              [.status.parents[]? | select(.controllerName == "gateway.k8s.aws/alb") |
+               .conditions[]? | select(
+                 (.type == "Accepted" or .type == "ResolvedRefs")
+                 and .status == "True"
+               ) | .type] | unique | sort == ["Accepted","ResolvedRefs"]
+            ' >/dev/null; then
+              echo "Nexus Leo HTTPRoute Accepted=True and ResolvedRefs=True"
+              break
+            fi
+            if [[ "$attempt" == 30 ]]; then
+              kubectl describe httproute nexus-web-route -n "$NAMESPACE"
+              echo "::error::HTTPRoute did not become accepted and resolved"
+              exit 1
+            fi
+            sleep 10
+          done
           kubectl get gateway,httproute -n "$NAMESPACE"
       - name: Verify AWS ALB HTTP listener and web response
         run: |
