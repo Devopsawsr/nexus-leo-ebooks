@@ -1,41 +1,63 @@
-# AWS EKS Terraform learning lab
+# Nexus Leo - AWS EKS Infrastructure (Terraform)
 
-This **small disposable dev lab** lives under [envs/dev](envs/dev). QA, Staging and production infrastructure remain unprovisioned; this is not the full microservices platform infrastructure.
+This is the **DEV learning infrastructure** for `nexus-leo-ebooks` in `us-east-1`. Terraform creates and manages EKS infrastructure; GitHub Actions + Helm and `kubectl` bootstrap the Gateway API controller and deploy the app.
 
-## Lab configuration
+## One Terraform root for DEV
 
-- EKS cluster: `buddu-ebooks`, Kubernetes `1.34`, `us-east-1`
-- **EKS Auto Mode disabled**
-- Managed node group: `reddy-ebooks-node`, one On-Demand `t3.small` (min 1, max 2)
-- Reuses default VPC and suitable public subnets; no new NAT gateway, VPC, or load balancer
-- Creates dedicated cluster/node roles, plus standard EKS add-ons: VPC CNI, kube-proxy, CoreDNS
-- Public EKS API endpoint for learning only (not production hardened)
+```text
+infra/
+  terraform/
+    envs/
+      dev/
+        main.tf                          # existing VPC/subnet discovery; EKS and nodes
+        aws-load-balancer-controller-irsa.tf  # controller IAM policy, role, OIDC
+        eks-access.tf                    # EKS access entries for lab operators
+        variables.tf
+        outputs.tf
+        ...
+  helm/aws-load-balancer-controller/values-dev.yaml
+  gateway/nexus-dev/
+```
+
+The separate `alb-controller-existing` Terraform root was a temporary read-only investigation tool. It has been retired. The actual Terraform root already discovers and reuses the **default VPC** and appropriate subnets in **us-east-1a/1b**, and manages the current cluster IAM resources. No AWS or Terraform state migration was needed to retire the diagnostic-only directory.
+
+The replacement **read-only** prerequisite audit is:
+
+```bash
+bash scripts/verify-nexus-eks-prerequisites.sh
+```
+
+It verifies that EKS is ACTIVE, the cluster VPC is the expected default VPC, cluster subnets are in that VPC and span at least two AZs, and that the controller IAM role, OIDC trust and attached IAM policy are correct. It performs AWS reads only. This audit is also run after a successful Terraform Apply in the existing GitHub Actions workflow.
+
+## Current environment
+
+- Cluster: `nexus-leo-ebooks`, Kubernetes `1.34`
+- Region: `us-east-1`, default VPC reused
+- Managed node group: `nexus-leo-ebooks-node`; one On-Demand `t3.small` (min 1, max 2)
+- EKS Auto Mode: **disabled**; uses an ordinary managed node group
+- Gateway API and ALB: installed and operated by **separate** GitHub Actions workflows; Terraform does not create the ALB itself
+- Temporary lab public-subnet/networking architecture; not production hardened
 
 ## Prerequisites (one-time)
 
-1. **S3 state bucket:** existing `reddy-buddu` in `us-east-1`. State object key is `cloudops/eks-lab/dev/terraform.tfstate` (separate from other Terraform projects). Enable S3 versioning, encryption and block public access.
-2. **GitHub OIDC:** Create an IAM role that GitHub Actions can assume, scoped to this repository and the intended branch/environment. Give it permissions for EKS, IAM roles/policy attachments, `iam:PassRole`, VPC reads and S3 state access, including lock object permissions. No access keys needed in GitHub.
-3. Configure GitHub Actions `aws-dev` environment secret `AWS_TERRAFORM_ROLE_ARN` with the OIDC role ARN.
-4. Do **not** delete an existing EKS cluster to resolve a Terraform conflict. Inspect state and reconcile only verified, owned resources; the workflow includes a controlled IAM recovery action.
+1. Terraform state is stored in S3 bucket `reddy-buddu`, key `cloudops/eks-lab/dev/terraform.tfstate`. Retain S3 encryption, versioning, block public access, and S3 lockfile permissions.
+2. GitHub Actions environment `aws-dev` supplies OIDC secret `AWS_TERRAFORM_ROLE_ARN`, a role authorized for Terraform infrastructure lifecycle and remote state.
+3. The Gateway/bootstrap workflows use a **different** environment secret `AWS_EKS_DEPLOY_ROLE_ARN`, with AWS and EKS Kubernetes authorization. GitHub OIDC AWS authentication alone does not grant Kubernetes access.
+4. Do not delete/recreate EKS to resolve state conflicts: reconcile verified Terraform ownership and state first.
 
-The state backend needs `s3:ListBucket` on `reddy-buddu`, `s3:GetObject` and `s3:PutObject` on the state key, and `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` on the matching `.tflock` object. Keep the S3 bucket after destroying the lab.
+## GitHub Actions workflow order
 
-## GitHub Actions
+1. [EKS Infra - Terraform](../../.github/workflows/eks-infra-terraform.yml) — choose `plan`, `apply`, `recover`, or `destroy` manually. QA/staging/production are explicitly not provisioned by the current workflow.
+2. [Nexus Leo - EKS Cluster Bootstrap](../../.github/workflows/eks-cluster-bootstrap.yml) — manual CRD and AWS Load Balancer Controller Helm setup.
+3. [Nexus Leo - ALB Gateway and Web Deployment](../../.github/workflows/nexus-alb-deploy.yml) — manual `nexus-dev` namespace, Deployment `nexus-web-deploy`, ClusterIP Service `nexus-web`, Gateway and route creation, with target type `ip` and HTTP verification.
 
-Once the PR is merged, open **Actions → EKS Lab - Terraform → Run workflow**:
+For browser-friendly workflow links see `.github/workflows/` in the repository root.
 
-- `plan` previews resources
-- `recover` attempts ownership-verified import of known IAM resources into remote state and previews a plan
-- `apply` provisions or changes billable cluster and worker resources
-- `destroy` removes Terraform-managed resources; enter `DESTROY` to confirm
-
-All operations are manually triggered. Runs are serialized, and the same S3 state is shared between runs.
-
-## Local CLI (same remote state)
+## Local CLI (uses the same remote state)
 
 ```bash
 cd infra/terraform/envs/dev
-export AWS_PROFILE=eks-lab
+
 terraform init \
   -backend-config="bucket=reddy-buddu" \
   -backend-config="key=cloudops/eks-lab/dev/terraform.tfstate" \
@@ -43,15 +65,18 @@ terraform init \
   -backend-config="encrypt=true" \
   -backend-config="use_lockfile=true"
 
-terraform fmt
+terraform fmt -check
 terraform validate
 terraform plan
-terraform plan # Review before choosing to apply changes
-aws eks update-kubeconfig --name buddu-ebooks --region us-east-1 --profile eks-lab
-kubectl get nodes
- # Destroy only when intentionally retiring the lab (billable resources)
 ```
 
-Do not delete the state file or manage this same cluster with both eksctl and Terraform. Verify worker-node and add-on health after creation.
+Run the prerequisite audit from the repository root **after EKS exists**:
 
-**Cost/security notes:** EKS/EC2 incur charges until destroyed. Check for independently created EBS volumes, public IPs, load balancers and NAT gateways after `destroy`. This public-subnet lab isn't production hardened. For production use private subnets, least-privilege EKS access entries, limited API endpoint access and an independent VPC CNI IAM role.
+```bash
+cd ../../../..
+bash scripts/verify-nexus-eks-prerequisites.sh
+```
+
+`terraform apply` is deliberate: it can create/update billable EKS and EC2 resources. Do not apply a plan that proposes unexpected replacement, duplicate IAM resources, or destroys.
+
+**Security/cost:** This development lab currently uses a public EKS API endpoint, public subnet nodes and a single worker; do not treat it as production security or availability guidance. EKS, EC2 and ALBs are billable. When cleaning up, check ALBs and other controller-created AWS resources as well as Terraform-managed infrastructure.
