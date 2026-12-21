@@ -51,9 +51,16 @@ data "aws_iam_policy_document" "github_eks_deploy_reads" {
   }
 
   statement {
-    sid       = "ReadControllerRoleAndAlbStatus"
+    sid       = "ReadControllerRole"
     effect    = "Allow"
-    actions   = ["iam:GetRole", "elasticloadbalancing:DescribeLoadBalancers", "elasticloadbalancing:DescribeListeners", "elasticloadbalancing:DescribeTargetGroups", "elasticloadbalancing:DescribeTargetHealth"]
+    actions   = ["iam:GetRole"]
+    resources = [aws_iam_role.lbc.arn]
+  }
+
+  statement {
+    sid       = "ReadAlbStatus"
+    effect    = "Allow"
+    actions   = ["elasticloadbalancing:DescribeLoadBalancers", "elasticloadbalancing:DescribeListeners", "elasticloadbalancing:DescribeTargetGroups", "elasticloadbalancing:DescribeTargetHealth"]
     resources = ["*"]
   }
 }
