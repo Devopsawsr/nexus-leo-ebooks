@@ -29,11 +29,28 @@ The role's AWS permissions are distinct from the controller's IRSA role and shou
 
 These workflows are **not** automatically triggered by a push, to avoid unexpectedly creating chargeable ALBs. They use HTTP port 80 for the lab; production requires HTTPS/ACM and hardened networking.
 
+## Frontend Deployment and selector validation
+
+The Nexus Leo frontend Deployment is `nexus-web-deploy` in `nexus-dev`, with 1 replica, revision history limit 10, ECR image `web-sha-f066ead31ba2-49185626004-1`, readiness probe and resource requests/limits. The ClusterIP Service is named `nexus-web`.
+
+Before applying any Kubernetes resources, the ALB workflow runs:
+
+```bash
+python3 -m pip install PyYAML==6.0.3
+python3 scripts/validate-nexus-gateway-labels.py
+```
+
+The validator **fails the GitHub Actions job** if the Deployment selector, Pod template labels or Service selector are missing, empty, or mismatched. It also checks the requested Deployment name, namespace, ClusterIP Service and container/Service port mapping. Expected matching selector for all resources: `app: nexus-web`.
+
+For a deliberate negative test, remove `spec.selector.matchLabels` on a local branch and run the validator: it should print an `::error::` message and exit nonzero. Restore it before committing.
+
+When adopting these manifests in a cluster where a differently named Deployment already exists, Kubernetes will **create a new Deployment** rather than rename the old one. Confirm and clean up obsolete resources separately after verifying the new deployment; do not blindly delete live workloads.
+
 ## Local verification
 
 ```bash
 kubectl get gatewayclass nexus-alb
-kubectl get deploy,pods,svc,endpointslices,gateway,httproute -n nexus-dev
+kubectl get deploy,pods,svc,endpointslices,gateway,httproute -n nexus-dev\nkubectl rollout status deployment/nexus-web-deploy -n nexus-dev
 kubectl get targetgroupconfiguration -n nexus-dev
 kubectl get gateway nexus-gateway -n nexus-dev -o jsonpath='{.status.addresses[0].value}{"\n"}'
 kubectl logs -n kube-system deployment/aws-load-balancer-controller --tail=100
