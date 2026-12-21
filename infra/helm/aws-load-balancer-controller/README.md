@@ -17,7 +17,7 @@
 3. Run manual `.github/workflows/nexus-alb-deploy.yml` on main to deploy Nexus Leo in namespace `nexus-dev`, create Gateway/HTTPRoute and verify ALB listener and web response.
 4. Detailed resource configuration and one-time access setup: `infra/gateway/nexus-dev/README.md`.
 
-The additional workflow requires GitHub Environment `aws-dev` secret `AWS_EKS_DEPLOY_ROLE_ARN` (GitHub OIDC IAM role). That role needs **both** appropriate AWS API permissions and Kubernetes cluster authorization through an EKS access entry/RBAC. Never use the controller IRSA role as a GitHub runner credential.
+Both Kubernetes workflows now use the Terraform-managed role `arn:aws:iam::981625497990:role/nexus-leo-ebooks-github-eks-deployer`; the missing `AWS_EKS_DEPLOY_ROLE_ARN` secret is no longer required. **Apply the reviewed Terraform changes first** so that role and its EKS access entry exist. It is a temporary DEV bootstrap identity with EKS cluster-admin access; do not use the controller IRSA role or the Terraform provisioning role as the runner identity.
 
 ## Ownership / safety
 
