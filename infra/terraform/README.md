@@ -42,8 +42,12 @@ It verifies that EKS is ACTIVE, the cluster VPC is the expected default VPC, clu
 
 1. Terraform state is stored in S3 bucket `reddy-buddu`, key `cloudops/eks-lab/dev/terraform.tfstate`. Retain S3 encryption, versioning, block public access, and S3 lockfile permissions.
 2. GitHub Actions environment `aws-dev` supplies OIDC secret `AWS_TERRAFORM_ROLE_ARN`, a role authorized for Terraform infrastructure lifecycle and remote state.
-3. The Gateway/bootstrap workflows use a **different** environment secret `AWS_EKS_DEPLOY_ROLE_ARN`, with AWS and EKS Kubernetes authorization. GitHub OIDC AWS authentication alone does not grant Kubernetes access.
+3. The bootstrap and ALB deployment workflows use a dedicated Terraform-managed OIDC IAM role: `arn:aws:iam::981625497990:role/nexus-leo-ebooks-github-eks-deployer`. Its trust is restricted to this repository's `aws-dev` GitHub Environment, and Terraform provisions its EKS access entry. No `AWS_EKS_DEPLOY_ROLE_ARN` secret is required. The role's cluster-admin access is for this temporary DEV bootstrap lab only; reduce it for production.
 4. Do not delete/recreate EKS to resolve state conflicts: reconcile verified Terraform ownership and state first.
+
+## Resolve missing ALB deployment credentials
+
+The earlier ALB job failed because `AWS_EKS_DEPLOY_ROLE_ARN` was unset. We now manage the role through `envs/dev/github-eks-deployer.tf`, and the bootstrap/ALB workflows reference its fixed ARN. Before running them, execute the **existing Terraform infrastructure workflow** with `plan`, review the IAM role and EKS access entry changes, and use `apply` only after confirming no unintended infrastructure changes. The OIDC provider for GitHub must already exist (the Terraform workflow uses it). Do not rerun the previous failed job against its old commit; use a fresh manual run on `main`.
 
 ## GitHub Actions workflow order
 
