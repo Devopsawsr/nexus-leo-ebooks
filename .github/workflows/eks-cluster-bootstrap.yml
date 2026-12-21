@@ -23,25 +23,14 @@ jobs:
       CLUSTER: nexus-leo-ebooks
     steps:
       - uses: actions/checkout@v4
-      - name: Preflight - required AWS deploy role secret
-        env:
-          DEPLOY_ROLE_ARN: ${{ secrets.AWS_EKS_DEPLOY_ROLE_ARN }}
+      - name: Confirm Terraform-managed deploy role convention
         run: |
-          set -euo pipefail
-          if [[ -z "$DEPLOY_ROLE_ARN" ]]; then
-            echo "::error::Missing AWS_EKS_DEPLOY_ROLE_ARN. Add it in repository Settings > Environments > aws-dev > Environment secrets."
-            echo "::error::Terraform uses AWS_TERRAFORM_ROLE_ARN, which is not a substitute for EKS deployment permissions."
-            exit 1
-          fi
-          if [[ ! "$DEPLOY_ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/ ]]; then
-            echo "::error::AWS_EKS_DEPLOY_ROLE_ARN is not a valid-looking IAM role ARN."
-            exit 1
-          fi
-          echo "Required AWS_EKS_DEPLOY_ROLE_ARN is configured."
+          echo "Nexus Leo DEV deploy IAM role: nexus-leo-ebooks-github-eks-deployer"
+          echo "The Terraform infrastructure workflow must first create this role and its EKS access entry."
       - name: Configure AWS OIDC credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_EKS_DEPLOY_ROLE_ARN }}
+          role-to-assume: arn:aws:iam::981625497990:role/nexus-leo-ebooks-github-eks-deployer
           aws-region: us-east-1
       - uses: azure/setup-kubectl@v4
         with:
