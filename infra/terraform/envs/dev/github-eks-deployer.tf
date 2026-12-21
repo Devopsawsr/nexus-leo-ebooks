@@ -51,9 +51,9 @@ data "aws_iam_policy_document" "github_eks_deploy_reads" {
   }
 
   statement {
-    sid     = "ReadControllerRoleAndAlbStatus"
-    effect  = "Allow"
-    actions = [
+    sid       = "ReadControllerRoleAndAlbStatus"
+    effect    = "Allow"
+    actions   = [
       "iam:GetRole",
       "elasticloadbalancing:DescribeLoadBalancers",
       "elasticloadbalancing:DescribeListeners",
