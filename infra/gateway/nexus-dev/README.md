@@ -10,15 +10,14 @@ These are **new** production-style practice manifests, not a modification of the
 
 ## One-time GitHub/AWS access setup
 
-Both workflows use the already existing **GitHub Environment `aws-dev`**, GitHub OIDC and a GitHub Environment secret named **`AWS_EKS_DEPLOY_ROLE_ARN`**. Add the ARN of a deployment IAM role that:
+Both workflows use GitHub OIDC with a dedicated, **Terraform-managed** DEV deploy role:
+`arn:aws:iam::981625497990:role/nexus-leo-ebooks-github-eks-deployer`.
 
-1. Has a GitHub OIDC trust restricted to the intended repository/environment (not long-lived AWS keys).
-2. Has AWS permissions for EKS `DescribeCluster`, IAM `GetRole` (bootstrap), ELBv2 `DescribeLoadBalancers`/`DescribeListeners` (verification), STS `GetCallerIdentity` and relevant describe operations.
-3. Is granted **Kubernetes authorization** via an EKS access entry and appropriate cluster-scoped RBAC (or a reviewed cluster-admin EKS access policy for a temporary lab bootstrap). **AWS authentication alone does not authorize `kubectl`.** The cluster-bootstrap job needs cluster-level rights for CRDs, RBAC and `kube-system`; scope the app deploy role down separately before production.
+The role and EKS access entry are defined in `infra/terraform/envs/dev/github-eks-deployer.tf`. The workflow no longer requires the `AWS_EKS_DEPLOY_ROLE_ARN` GitHub secret. First run the existing Terraform workflow with `plan`, carefully review changes, then run `apply` to create this IAM role and Kubernetes access entry. Only then run bootstrap or ALB deploy.
 
-Do not assume the existing Terraform CI role is an EKS Kubernetes administrator, and do not grant the controller ServiceAccount IAM role to GitHub Actions.
+The role's trust is restricted to `repo:Devopsawsr/nexus-leo-ebooks:environment:aws-dev`. It has AWS read permissions required by the workflows and **temporary cluster-admin EKS access for this DEV lab**, because cluster bootstrap installs CRDs and cluster RBAC. It is **separate** from the Terraform provisioning role and the controller's IRSA role.
 
-The role's AWS permissions are distinct from the controller's IRSA role and should be provisioned and reviewed separately.
+Production requires separating the cluster-bootstrap identity from the namespace-scoped application deployer and reducing its Kubernetes permissions. Do not grant this lab cluster-admin configuration to an unreviewed production workflow.
 
 ## First manual run
 
