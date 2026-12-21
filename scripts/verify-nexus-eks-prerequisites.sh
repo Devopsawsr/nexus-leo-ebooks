@@ -49,8 +49,9 @@ jq -e --arg oidc "$OIDC_ARN" \
   --arg sub "${OIDC_HOSTPATH}:sub" '
   [.Role.AssumeRolePolicyDocument.Statement[] |
     select(.Effect=="Allow" and .Principal.Federated==$oidc) |
-    select(.Action=="sts:AssumeRoleWithWebIdentity" or
-      (.Action|type=="array" and index("sts:AssumeRoleWithWebIdentity"))) |
+    select(.Action | if type == "array" then
+      index("sts:AssumeRoleWithWebIdentity") != null
+    else . == "sts:AssumeRoleWithWebIdentity" end) |
     select(.Condition.StringEquals[$aud]=="sts.amazonaws.com") |
     select(.Condition.StringEquals[$sub]=="system:serviceaccount:kube-system:aws-load-balancer-controller")
   ] | length > 0
