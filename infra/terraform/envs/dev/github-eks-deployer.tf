@@ -58,7 +58,7 @@ data "aws_iam_policy_document" "github_eks_deploy_reads" {
       "elasticloadbalancing:DescribeLoadBalancers",
       "elasticloadbalancing:DescribeListeners",
       "elasticloadbalancing:DescribeTargetGroups",
-      "elasticloadbalancing:DescribeTargetHealth"
+      "elasticloadbalancing:DescribeTargetHealth",
     ]
     resources = ["*"]
   }
