@@ -26,6 +26,14 @@ on:
         description: "For destroy, type DESTROY"
         type: string
         required: false
+      node_count:
+        description: "Number of EKS worker nodes (DEV)"
+        type: choice
+        required: true
+        default: "1"
+        options:
+          - "1"
+          - "2"
 
 # OIDC is granted only to jobs that access AWS.
 permissions:
@@ -172,6 +180,8 @@ jobs:
     if: ${{ !cancelled() && inputs.action != 'destroy' && needs.validate.result == 'success' && needs.security.result == 'success' && (needs.reconcile.result == 'success' || needs.reconcile.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment: aws-dev
+    env:
+      TF_VAR_node_count: ${{ inputs.node_count }}
     permissions:
       contents: read
       id-token: write
