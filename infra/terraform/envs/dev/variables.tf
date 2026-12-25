@@ -24,12 +24,12 @@ variable "node_instance_type" {
 }
 
 variable "node_count" {
-  description = "Number of EKS worker nodes for the DEV lab (1 or 2)"
+  description = "Desired EKS worker nodes for DEV (1 to 3)"
   type        = number
   default     = 1
 
   validation {
-    condition     = contains([1, 2], var.node_count)
-    error_message = "node_count must be either 1 or 2."
+    condition     = var.node_count >= 1 && var.node_count <= 3 && floor(var.node_count) == var.node_count
+    error_message = "node_count must be an integer from 1 to 3."
   }
 }
