@@ -26,14 +26,6 @@ on:
         description: "For destroy, type DESTROY"
         type: string
         required: false
-      node_count:
-        description: "Number of EKS worker nodes (DEV)"
-        type: choice
-        required: true
-        default: "1"
-        options:
-          - "1"
-          - "2"
 
 # OIDC is granted only to jobs that access AWS.
 permissions:
@@ -180,8 +172,6 @@ jobs:
     if: ${{ !cancelled() && inputs.action != 'destroy' && needs.validate.result == 'success' && needs.security.result == 'success' && (needs.reconcile.result == 'success' || needs.reconcile.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment: aws-dev
-    env:
-      TF_VAR_node_count: ${{ inputs.node_count }}
     permissions:
       contents: read
       id-token: write
@@ -209,7 +199,7 @@ jobs:
       - name: Generate and review Terraform plan
         run: |
           set -euo pipefail
-          terraform plan -input=false -lock-timeout=5m -out=tfplan
+          terraform plan -var-file=dev.tfvars -input=false -lock-timeout=5m -out=tfplan
           terraform show -no-color tfplan
       # Saved plan can contain sensitive data. Keep short-lived and limit Actions access.
       - name: Pass the exact generated plan to Apply
@@ -294,7 +284,7 @@ jobs:
       - name: Generate and review destroy plan
         run: |
           set -euo pipefail
-          terraform plan -destroy -input=false -lock-timeout=5m -out=tfplan
+          terraform plan -destroy -var-file=dev.tfvars -input=false -lock-timeout=5m -out=tfplan
           terraform show -no-color tfplan
       - name: Pass exact destroy plan to Destroy
         uses: actions/upload-artifact@v4
