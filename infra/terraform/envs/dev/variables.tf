@@ -22,3 +22,14 @@ variable "node_instance_type" {
   type    = string
   default = "t3.small"
 }
+
+variable "node_count" {
+  description = "Number of EKS worker nodes for the DEV lab (1 or 2)"
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = contains([1, 2], var.node_count)
+    error_message = "node_count must be either 1 or 2."
+  }
+}
